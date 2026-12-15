@@ -48,8 +48,11 @@ on:
         type: string
         default: "21"
       maven-version:
+        description: >
+          Overrides the Maven version. Leave unset to use the MAVEN_VERSION variable of the
+          calling repository or its organization.
         type: string
-        default: "3.9.0"
+        default: ""
       exclusions-file:
         description: File of groupId:artifactId patterns that are never updated.
         type: string
@@ -126,7 +129,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           maven-servers: ${{ inputs.maven-servers }}
           java-version: ${{ inputs.java-version }}
-          maven-version: ${{ inputs.maven-version }}
+          maven-version: ${{ inputs.maven-version || vars.MAVEN_VERSION }}
 
       - name: Apply patch updates
         id: patch

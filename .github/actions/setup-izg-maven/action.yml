@@ -7,6 +7,15 @@ description: >
 
   Run it after actions/checkout: the Maven cache key is built from the checked-out pom files.
 
+  WHERE MAVEN COMES FROM: the Maven distribution is restored from the GitHub Actions cache of
+  the calling repository. On a cache miss it is downloaded from archive.apache.org (never from
+  Maven Central, which rate limits shared runner addresses), with retries, and checked against
+  the SHA-512 checksum that Apache publishes for the release.
+
+  WHICH MAVEN VERSION: callers pass the organization variable, so a new Maven release needs no
+  file change: set maven-version to vars.MAVEN_VERSION.
+  An empty maven-version installs the built-in fallback version.
+
   WHY THE TOKEN IS AN INPUT: composite actions cannot read the secrets context
   (secrets.* evaluates to an empty string inside one), so the caller passes
   secrets.GITHUB_TOKEN. The calling job needs "packages: read".
@@ -25,8 +34,16 @@ inputs:
     required: false
     default: "21"
   maven-version:
+    description: >
+      Maven version to install. Pass vars.MAVEN_VERSION. When empty or not set, the action
+      installs its built-in fallback, 3.9.14. There is deliberately no "default:" here: an
+      explicitly passed empty value (an unset variable) would not be replaced by it.
     required: false
-    default: "3.9.0"
+
+outputs:
+  maven-version:
+    description: The Maven version that was installed.
+    value: ${{ steps.maven-version.outputs.version }}
 
 runs:
   using: composite
@@ -38,10 +55,76 @@ runs:
         distribution: temurin
         cache: maven
 
-    - name: Set up Maven ${{ inputs.maven-version }}
-      uses: stCarolas/setup-maven@v5.1
+    - name: Resolve Maven version
+      id: maven-version
+      shell: bash
+      env:
+        REQUESTED_VERSION: ${{ inputs.maven-version }}
+        FALLBACK_VERSION: "3.9.14"
+      run: |
+        if [ -n "$REQUESTED_VERSION" ]; then
+          version="$REQUESTED_VERSION"
+          echo "Maven version: ${version} (from the maven-version input)"
+        else
+          version="$FALLBACK_VERSION"
+          echo "Maven version: ${version} (input empty, using the built-in fallback)"
+        fi
+        if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+          echo "::error::setup-izg-maven: maven-version '${version}' is not a Maven version (expected for example 3.9.14)."
+          exit 1
+        fi
+        echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+    # Saved at the end of the job, and only when the job succeeds, so a distribution that
+    # failed the checksum is never cached. No restore-keys: another version must not match.
+    - name: Restore Maven ${{ steps.maven-version.outputs.version }} from cache
+      id: maven-cache
+      uses: actions/cache@v4
       with:
-        maven-version: ${{ inputs.maven-version }}
+        path: ~/.izg-maven/apache-maven-${{ steps.maven-version.outputs.version }}
+        key: izg-maven-${{ runner.os }}-${{ steps.maven-version.outputs.version }}
+
+    - name: Download and verify Maven ${{ steps.maven-version.outputs.version }}
+      if: steps.maven-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        MAVEN_VERSION: ${{ steps.maven-version.outputs.version }}
+      run: |
+        set -euo pipefail
+        archive="apache-maven-${MAVEN_VERSION}-bin.tar.gz"
+        base="https://archive.apache.org/dist/maven/maven-${MAVEN_VERSION%%.*}/${MAVEN_VERSION}/binaries"
+        work="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/izg-maven.XXXXXX")"
+
+        fetch() {
+          echo "Downloading $1"
+          if ! curl --fail --silent --show-error --location \
+              --retry 5 --retry-all-errors --retry-max-time 300 \
+              --connect-timeout 20 --max-time 120 \
+              --output "$2" "$1"; then
+            echo "::error::setup-izg-maven: download failed after retries: $1"
+            exit 1
+          fi
+        }
+        fetch "${base}/${archive}" "${work}/${archive}"
+        fetch "${base}/${archive}.sha512" "${work}/${archive}.sha512"
+
+        # Apache's .sha512 file holds the bare hash (some releases add a file name after it).
+        expected="$(awk '{print tolower($1); exit}' "${work}/${archive}.sha512")"
+        actual="$(sha512sum "${work}/${archive}" | awk '{print tolower($1)}')"
+        if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+          echo "::error::setup-izg-maven: SHA-512 mismatch for Maven ${MAVEN_VERSION}. Expected '${expected}', got '${actual}'."
+          exit 1
+        fi
+        echo "SHA-512 verified for ${archive}"
+
+        mkdir -p "$HOME/.izg-maven"
+        tar -xzf "${work}/${archive}" -C "$HOME/.izg-maven"
+
+    - name: Add Maven ${{ steps.maven-version.outputs.version }} to PATH
+      shell: bash
+      env:
+        MAVEN_VERSION: ${{ steps.maven-version.outputs.version }}
+      run: echo "$HOME/.izg-maven/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
 
     - name: Configure Maven authentication
       shell: bash

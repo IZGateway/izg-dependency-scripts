@@ -370,7 +370,7 @@ GitHub API, so GitHub signs it and it shows as **Verified**.
 | `auto-merge` | `false` | `true` for nightly runs that may be merged automatically |
 | `maven-servers` | `github-bom` | Space-separated server ids from the pom's `<repositories>` that resolve from GitHub Packages |
 | `java-version` | `21` | |
-| `maven-version` | `3.9.0` | |
+| `maven-version` | the `MAVEN_VERSION` variable | Overrides the Maven version. Leave unset to use the `MAVEN_VERSION` organization variable (see [Maven version](#maven-version)) |
 | `exclusions-file` | `automation-exclusions.txt` | `groupId:artifactId` patterns that are never updated |
 | `verify-command` | `mvn -B -ntp test-compile -DskipDependencyCheck=true` | Quick check before the PR is opened |
 | `ci-workflow` | `maven.yml` | CI workflow file that builds PRs (watched for cancellation) |
@@ -485,7 +485,7 @@ repository end to end, point those refs at the branch temporarily.
 
 | Action | Ecosystem | What it does | Key inputs |
 |---|---|---|---|
-| `setup-izg-maven` | Maven | JDK + Maven + `~/.m2/settings.xml` with GitHub Packages credentials. Can replace the hand-written `settings.xml` in any IZ Gateway Maven workflow. Run after checkout. | `github-token`, `maven-servers`, `java-version`, `maven-version` |
+| `setup-izg-maven` | Maven | JDK + Maven + `~/.m2/settings.xml` with GitHub Packages credentials. Maven comes from the Actions cache; on a cache miss it is downloaded from `archive.apache.org` with retries and checked against Apache's SHA-512 checksum. Can replace the hand-written JDK, Maven and `settings.xml` steps in any IZ Gateway Maven workflow. Run after checkout. Output `maven-version`. | `github-token`, `maven-servers`, `java-version`, `maven-version` |
 | `maven-patch-updates` | Maven | Applies patch updates (skipping the exclusions file), runs a quick verify, writes the PR description. Changes files only; does not commit. Output `has-changes`. | `exclusions-file`, `verify-command`, `auto-merge`, `ci-description` |
 | `open-signed-pr` | Any | Commits every modified tracked file as a **GitHub-signed** commit through the Git Data API, opens the PR from `<prefix>/nightly-*` or `<prefix>/manual-*`, and closes older nightly PRs. Outputs `pr-url`, `branch`, `head-sha`. | `token` (App token), `base-branch`, `auto-merge`, `branch-prefix`, `body-file`, `labels` |
 | `rerun-cancelled-build` | Any | Waits for the PR's CI run and re-runs it if it was cancelled while queued (concurrency groups keep one pending run). Set `timeout-minutes` on the job. | `github-token`, `ci-workflow`, `branch`, `head-sha`, `max-reruns` |
@@ -499,7 +499,29 @@ Example, replacing a hand-written `settings.xml` step in a Maven workflow:
       with:
         github-token: ${{ secrets.GITHUB_TOKEN }}
         maven-servers: github-bom github-core
+        maven-version: ${{ vars.MAVEN_VERSION }}
 ```
+
+#### Maven version
+
+The Maven version is the Actions variable `MAVEN_VERSION` of the IZGateway organization. To
+move every workflow to a new Maven release, change that variable (organization settings,
+Secrets and variables, Actions, Variables). No file changes, and the next run of each
+workflow uses the new version.
+
+- The reusable workflow `maven-security-updates.yml` reads the variable itself. Its
+  `maven-version` input is only an override.
+- A workflow that calls `setup-izg-maven` directly must pass
+  `maven-version: ${{ vars.MAVEN_VERSION }}`. Composite actions are given the version as an
+  input.
+- When the value is empty (a fork, or a repository that cannot see the variable), the action
+  installs its built-in fallback version and says so in the log.
+- To try a version before you change the variable, run one workflow with an explicit
+  `maven-version`.
+
+`setup-izg-maven` does not download Maven from Maven Central, which rate limits the shared
+addresses of GitHub-hosted runners (HTTP 429). The first job in a repository, and the first
+job after the cache entry is evicted, downloads Maven once from `archive.apache.org`.
 
 ---
 
