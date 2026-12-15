@@ -15,8 +15,8 @@
 ## 3. Smoke test (izg-dependency-scripts)
 
 - [x] 3.1 Add a job to `.github/workflows/validate.yml` that checks out the repository, writes a minimal stub `pom.xml` (this repository has none, and `actions/setup-java` with `cache: maven` needs one to build its cache key), calls `./.github/actions/setup-izg-maven` with `github-token: ${{ secrets.GITHUB_TOKEN }}` and `maven-version: ${{ vars.MAVEN_VERSION }}`, and fails unless `mvn --version` reports the action's `maven-version` output. Verify: `actionlint` passes.
-- [ ] 3.2 Open the PR and confirm the smoke-test job passes, and that its log shows the version "from the `maven-version` input" (this proves the `MAVEN_VERSION` variable is visible to this public repository), the download from `archive.apache.org` and the checksum check. Verify: link to the green job in the PR.
-- [ ] 3.3 Re-run the smoke-test job on the PR after the first run has saved the cache, and confirm a cache hit with no download step in the log. Verify: the download step shows as skipped in the re-run.
+- [x] 3.2 Open the PR and confirm the smoke-test job passes, and that its log shows the version "from the `maven-version` input" (this proves the `MAVEN_VERSION` variable is visible to this public repository), the download from `archive.apache.org` and the checksum check. Verify: link to the green job in the PR.
+- [x] 3.3 Re-run the smoke-test job on the PR after the first run has saved the cache, and confirm a cache hit with no download step in the log. Verify: the download step shows as skipped in the re-run.
 
 ## 4. Reusable workflow and README (izg-dependency-scripts)
 
