@@ -69,7 +69,7 @@ runs:
           version="$FALLBACK_VERSION"
           echo "Maven version: ${version} (input empty, using the built-in fallback)"
         fi
-        if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+        if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
           echo "::error::setup-izg-maven: maven-version '${version}' is not a Maven version (expected for example 3.9.14)."
           exit 1
         fi
