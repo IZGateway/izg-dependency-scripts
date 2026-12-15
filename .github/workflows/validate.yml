@@ -19,3 +19,46 @@ jobs:
         with:
           reporter: github-pr-review
           fail_level: error
+
+  setup-izg-maven:
+    name: Smoke test setup-izg-maven
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # This repository has no pom, and actions/setup-java (cache: maven) builds its cache
+      # key from the checked-out pom files.
+      - name: Write a stub pom.xml
+        run: |
+          cat > pom.xml <<'POM'
+          <project xmlns="http://maven.apache.org/POM/4.0.0">
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>izgateway.smoke</groupId>
+            <artifactId>setup-izg-maven-smoke</artifactId>
+            <version>0</version>
+            <packaging>pom</packaging>
+          </project>
+          POM
+          mkdir -p ~/.m2/repository
+
+      - name: Set up Maven with the action from this branch
+        id: setup
+        uses: ./.github/actions/setup-izg-maven
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          maven-version: ${{ vars.MAVEN_VERSION }}
+
+      - name: Check the Maven version on PATH
+        env:
+          EXPECTED: ${{ steps.setup.outputs.maven-version }}
+        run: |
+          output="$(mvn --version)"
+          echo "$output"
+          first_line="${output%%$'\n'*}"
+          if [[ "$first_line" != *"Apache Maven ${EXPECTED} "* ]]; then
+            echo "::error::Expected Apache Maven ${EXPECTED} on PATH."
+            exit 1
+          fi
