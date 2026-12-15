@@ -55,8 +55,10 @@ jobs:
         env:
           EXPECTED: ${{ steps.setup.outputs.maven-version }}
         run: |
-          mvn --version
-          if ! mvn --version | head -n 1 | grep -qF "Apache Maven ${EXPECTED} "; then
+          output="$(mvn --version)"
+          echo "$output"
+          first_line="${output%%$'\n'*}"
+          if [[ "$first_line" != *"Apache Maven ${EXPECTED} "* ]]; then
             echo "::error::Expected Apache Maven ${EXPECTED} on PATH."
             exit 1
           fi
