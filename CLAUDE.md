@@ -61,6 +61,6 @@ The `migrate-to-package.*`, `update-dependencies.*`, `publish.cmd` and `SETUP.md
 
 ## OpenSpec and docs
 
-Non-trivial work goes through OpenSpec (`openspec list`, `openspec show <name>`, `openspec status`). Active CRs: `cve-scan-action` (ECR scan workflow rollout; its `tasks.md` is the authoritative checklist) and `fix-ecr-scan-arg-list-overflow`. `.claude/skills/`, `.claude/commands/opsx/` and `.github/skills/` hold copies of the standard `openspec-*` skills. `.github/copilot-instructions.md` covers much of the same ground as this file.
+Non-trivial work goes through OpenSpec (`openspec list`, `openspec show <name>`, `openspec status --change <name>`). To see the active changes, run `openspec list`. This file does not track them. This repo requires the OpenSpec CLI **2.0.0 or later**. The `openspec-*` skills drive the workflow. OpenSpec installs them globally on each machine (for Claude Code, in `~/.claude/skills/`), and this repo does not contain them. Before any OpenSpec work, run `openspec --version`. If the command is missing, the version is below 2.0.0, or the `openspec-*` skills are not available, stop and tell the user to upgrade (`npm install -g @fission-ai/openspec@latest`, then `openspec update` in this repo). `.github/copilot-instructions.md` covers much of the same ground as this file.
 
 Package auth: the package lives on `npm.pkg.github.com`; consumers need `@izgateway:registry=https://npm.pkg.github.com` in `.npmrc`. Local `.npmrc` uses `${NPM_TOKEN}`, CI uses `GITHUB_TOKEN`.
