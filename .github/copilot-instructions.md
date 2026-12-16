@@ -13,7 +13,6 @@ Two distinct products live here:
    - `.github/actions/report-ci-failure/` — creates (or comments on) an IGDD Jira ticket
      through the Jira REST API when a CI job fails (see `openspec/changes/report-ci-failure-action/`)
    - `.github/workflows/ecr-scan-report.yml` — AWS Inspector2 ECR scan reusable workflow
-     *(in progress — see `openspec/changes/cve-scan-action/`)*
 
 ## Build and publish
 
@@ -63,25 +62,13 @@ Publishing is fully automated via `ci.yml`. **Do not run `npm publish` manually.
 - **No logs in descriptions or comments.** Run metadata and the run link only.
 - Build JSON request bodies with `jq -n --arg`, never by string interpolation.
 
-## ECR scan workflow — in-progress CR
+## ECR scan workflow
 
-An active OpenSpec change (`cve-scan-action`) is adding:
 - `.github/scripts/ecr-scan-report.sh` — calls AWS Inspector2, filters by release date,
   writes JSON/CSV/HTML using CDC naming (`YYYYMMDD_{pkg}_vX.Y.Z_InspectorScan.*`)
 - `.github/workflows/ecr-scan-report.yml` — reusable workflow wrapping the script
-- Per-service wiring in `izgw-hub`, `izg-configuration-console`, `izg-transformation-ui`,
-  `izgw-transform`
-- `dry_run` `workflow_dispatch` input in each service to skip the APHL push while still
-  generating scan reports
 
-**Prerequisites for ECR tasks (6.5–6.8):** services must first produce
-`{version}-RELEASE-{run}` ECR tags (blocked on `cve-scan-tooling` CR,
-[IGDD-2563](https://izgateway.atlassian.net/browse/IGDD-2563)).
-
-Tasks 2.1–2.4 (CI publish workflow) and 4.1–4.5 (migrate calling projects) are next
-in queue and have no blockers.
-
-Refer to `openspec/changes/cve-scan-action/tasks.md` for the full checklist.
+Calling services must produce `{version}-RELEASE-{run}` ECR tags.
 
 ## Image architecture policy
 
@@ -94,10 +81,17 @@ multi-arch (OCI image index) builds without explicit documented justification.
 This repo uses OpenSpec for all non-trivial changes. Before starting new work:
 
 ```bash
-openspec list          # see active CRs
-openspec show <name>   # read proposal, design, specs for a CR
-openspec status        # artifact completion for current CR
+openspec list                    # see active CRs
+openspec show <name>             # read proposal, design, specs for a CR
+openspec status --change <name>  # artifact completion for a CR
 ```
+
+This repo requires the OpenSpec CLI **2.0.0 or later**. The `openspec-*` skills drive the
+workflow. OpenSpec installs them globally on each machine, and this repo does not contain
+them. Before any OpenSpec work, run `openspec --version`. If the command is missing, the
+version is below 2.0.0, or the `openspec-*` skills are not available, stop and tell the
+user to upgrade (`npm install -g @fission-ai/openspec@latest`, then `openspec update` in
+this repo).
 
 CR artifacts live in `openspec/changes/<change-name>/`. The artifact order is:
 `proposal.md` → `specs/<capability>/spec.md` → `design.md` → `tasks.md`.
