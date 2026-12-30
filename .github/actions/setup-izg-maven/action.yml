@@ -75,11 +75,10 @@ runs:
         fi
         echo "version=${version}" >> "$GITHUB_OUTPUT"
 
-    # Saved at the end of the job, and only when the job succeeds, so a distribution that
-    # failed the checksum is never cached. No restore-keys: another version must not match.
+    # No restore-keys: another version must not match.
     - name: Restore Maven ${{ steps.maven-version.outputs.version }} from cache
       id: maven-cache
-      uses: actions/cache@v4
+      uses: actions/cache/restore@v6
       with:
         path: ~/.izg-maven/apache-maven-${{ steps.maven-version.outputs.version }}
         key: izg-maven-${{ runner.os }}-${{ steps.maven-version.outputs.version }}
@@ -119,6 +118,16 @@ runs:
 
         mkdir -p "$HOME/.izg-maven"
         tar -xzf "${work}/${archive}" -C "$HOME/.izg-maven"
+
+    # Saved here, right after the checksum passes, and not at the end of the job: a job that
+    # fails later (for example on the CVE gate) still leaves the cache filled. A download or
+    # checksum failure exits the step above, so a distribution that failed is never cached.
+    - name: Save Maven ${{ steps.maven-version.outputs.version }} to cache
+      if: steps.maven-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.izg-maven/apache-maven-${{ steps.maven-version.outputs.version }}
+        key: ${{ steps.maven-cache.outputs.cache-primary-key }}
 
     - name: Add Maven ${{ steps.maven-version.outputs.version }} to PATH
       shell: bash

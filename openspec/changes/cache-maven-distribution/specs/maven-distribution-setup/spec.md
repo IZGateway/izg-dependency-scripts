@@ -44,7 +44,7 @@ The reusable workflow `maven-security-updates.yml` SHALL NOT define its own defa
 
 ### Requirement: Distribution is reused from the cache
 
-The action SHALL keep the Maven distribution in the GitHub Actions cache of the calling repository, keyed by Maven version. When the cache holds the requested version, the action SHALL use it and SHALL NOT make a network request for the Maven distribution.
+The action SHALL keep the Maven distribution in the GitHub Actions cache of the calling repository, keyed by Maven version. The action SHALL save a downloaded distribution to the cache after its checksum is verified, and SHALL NOT wait for the end of the job. When the cache holds the requested version, the action SHALL use it and SHALL NOT make a network request for the Maven distribution.
 
 #### Scenario: Cache hit
 - **GIVEN** an earlier job in the same repository saved Maven 3.9.14 to the cache
@@ -63,7 +63,12 @@ When the cache does not hold the requested version, the action SHALL download th
 #### Scenario: First job in a repository
 - **GIVEN** the cache does not hold the requested version
 - **WHEN** a job calls `setup-izg-maven`
-- **THEN** the action SHALL download the distribution from an Apache host and install it, and when the job succeeds the distribution SHALL be available to later jobs from the cache
+- **THEN** the action SHALL download the distribution from an Apache host and install it, and the distribution SHALL be available to later jobs from the cache
+
+#### Scenario: Job fails after the Maven setup
+- **GIVEN** the cache does not hold the requested version
+- **WHEN** the action downloads and verifies the distribution, and a later step of the job fails
+- **THEN** the distribution SHALL be available to later jobs from the cache
 
 #### Scenario: One rate-limited response
 - **GIVEN** the cache does not hold the requested version
